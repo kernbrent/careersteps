@@ -20,13 +20,13 @@ openResetLink();window.addEventListener('hashchange',openResetLink);
 const forgotButton=document.createElement('button');forgotButton.type='button';forgotButton.className='forgot-password';forgotButton.textContent='Forgot password?';$('#login-form').append(forgotButton);
 forgotButton.onclick=()=>{const f=$('#forgot-form');f.reset();f.elements.username.value=$('#login-form').elements.username.value;message(f);$('#forgot-dialog').showModal();};
 $('#forgot-form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;void submit(f,async()=>{const result=await api('/api/password/request-reset',{method:'POST',body:JSON.stringify({username:f.elements.username.value})});message(f,result.message);});};
-$('#reset-form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;void submit(f,async()=>{if(f.elements.newPassword.value!==f.elements.confirm.value)throw Error('The new passwords do not match.');await api('/api/password/reset',{method:'POST',body:JSON.stringify({token:resetToken,newPassword:f.elements.newPassword.value})});csrf='';sites=[];savedLinks=[];$('#sites').replaceChildren();$('#workspace').hidden=true;$('#login').hidden=false;f.reset();$('#reset-dialog').close();$('#login-form').elements.password.value='';message($('#login-form'),'Your dashboard password has been reset. Sign in with your new password.');});};
+$('#reset-form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;void submit(f,async()=>{if(f.elements.newPassword.value!==f.elements.confirm.value)throw Error('The new passwords do not match.');await api('/api/password/reset',{method:'POST',body:JSON.stringify({token:resetToken,newPassword:f.elements.newPassword.value})});clearWorkspace();$('#workspace').hidden=true;$('#login').hidden=false;f.reset();$('#reset-dialog').close();$('#login-form').elements.password.value='';message($('#login-form'),'Your dashboard password has been reset. Sign in with your new password.');});};
 $('#reset-dialog').addEventListener('close',()=>{resetToken='';$('#reset-form').reset();message($('#reset-form'));});
-async function api(path,options={}){const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...options.headers},credentials:'same-origin',cache:'no-store'});const b=await r.json();if(!r.ok){if(r.status===401&&path!=='/api/login'){csrf='';sites=[];savedLinks=[];$('#sites').replaceChildren();$('#workspace').hidden=true;$('#login').hidden=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}throw Error(b.error||'Please try again.');}return b;}
+async function api(path,options={}){const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...options.headers},credentials:'same-origin',cache:'no-store'});const b=await r.json();if(!r.ok){if(r.status===401&&path!=='/api/login'){clearWorkspace();$('#workspace').hidden=true;$('#login').hidden=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());}throw Error(b.error||'Please try again.');}return b;}
 function message(form,text=''){form.querySelector('.message').textContent=text;}
 async function submit(form,work){const button=form.querySelector('button[type=submit]');button.disabled=true;message(form);try{await work();}catch(e){message(form,e.message);}finally{button.disabled=false;}}
 function afterLogin(){const next=new URLSearchParams(location.search).get('continue');if(next&&/^\/connect\?/.test(next)){location.replace(next);return true;}return false;}
-async function load(){try{const [registry, shortcuts]=await Promise.all([api('/api/sites'),api('/api/saved-links')]);sites=registry.sites;savedLinks=shortcuts.links;$('#page-message').textContent='';render();}catch(e){$('#page-message').textContent=e.message;throw e;}}
+async function load(){try{const [registry, shortcuts]=await Promise.all([api('/api/sites'),api('/api/saved-links')]);sites=registry.sites;savedLinks=shortcuts.links;renderDomainNav();$('#page-message').textContent='';render();}catch(e){$('#page-message').textContent=e.message;throw e;}}
 let savedLinks = [], savedLinkDomain = '', linkToRemove = null;
 function openSavedLinkDialog(domain) {
   const f = $('#saved-link-form');
@@ -94,6 +94,7 @@ $('#saved-link-form').onsubmit = e => {
     })});
     savedLinks.push(link);
     $('#saved-link-dialog').close();
+    renderDomainNav();
     render();
     $('#page-message').textContent = 'Saved link added.';
   });
@@ -106,6 +107,7 @@ $('#remove-link-form').onsubmit = e => {
     await api('/api/saved-links/'+encodeURIComponent(id), {method:'DELETE'});
     savedLinks = savedLinks.filter(link => link.id !== id);
     $('#remove-link-dialog').close();
+    renderDomainNav();
     render();
     $('#page-message').textContent = 'Saved link removed.';
   });
@@ -167,6 +169,101 @@ function paintIcon(icon, site) {
   icon.replaceChildren(img);
   img.src = logo;
 }
+const expandedDomains = new Set();
+const domainNavToggle = $('#domain-nav-toggle');
+function setMobileDomains(open) {
+  domainNavToggle.setAttribute('aria-expanded', String(open));
+}
+domainNavToggle.onclick = () => setMobileDomains(domainNavToggle.getAttribute('aria-expanded') !== 'true');
+
+function clearWorkspace() {
+  csrf = '';
+  sites = [];
+  savedLinks = [];
+  savedLinkDomain = '';
+  linkToRemove = null;
+  expandedDomains.clear();
+  setMobileDomains(false);
+  renderDomainNav();
+  $('#sites').replaceChildren();
+}
+
+function focusDomain(key) {
+  if (filter !== 'all' || $('#search').value) $('#all-sites').click();
+  const tile = document.getElementById('tile-' + key);
+  if (!tile) return;
+  tile.focus({ preventScroll: true });
+  setMobileDomains(false);
+  tile.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
+
+function renderDomainNav() {
+  const list = $('#domain-list');
+  const groups = groupSites(sites);
+  $('#domain-nav').hidden = !groups.length;
+  list.replaceChildren();
+  for (const {key, domain, primary, members} of groups) {
+    const name = primary?.name ?? domain;
+    const row = document.createElement('li');
+    const controls = document.createElement('div');
+    controls.className = 'domain-nav-row';
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.className = 'domain-jump';
+    jump.onclick = () => focusDomain(key);
+    const icon = document.createElement('span'), label = document.createElement('span');
+    icon.className = 'site-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    paintIcon(icon, primary ?? { publicUrl: 'https://' + domain });
+    label.textContent = name;
+    jump.append(icon, label);
+
+    const links = new Map();
+    for (const site of members) {
+      if (site === primary) continue;
+      const url = new URL(site.publicUrl);
+      links.set(url.href, url.hostname + (url.pathname === '/' ? '' : url.pathname));
+    }
+    for (const link of savedLinks) {
+      if (link.domain === domain) links.set(new URL(link.url).href, link.title);
+    }
+    const children = document.createElement('ul');
+    children.className = 'domain-children';
+    children.id = 'domain-links-' + key;
+    for (const [url, title] of links) {
+      const item = document.createElement('li'), anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.title = url;
+      anchor.textContent = title;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      item.append(anchor);
+      children.append(item);
+    }
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'domain-expand';
+    toggle.setAttribute('aria-controls', children.id);
+    toggle.disabled = !links.size;
+    const chevron = document.createElement('span');
+    chevron.className = 'nav-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    toggle.append(chevron);
+    const setExpanded = open => {
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', (toggle.disabled ? 'No links for ' : open ? 'Hide links for ' : 'Show links for ') + name);
+      children.hidden = !open;
+      if (open) expandedDomains.add(key);
+      else expandedDomains.delete(key);
+    };
+    setExpanded(links.size > 0 && expandedDomains.has(key));
+    toggle.onclick = () => setExpanded(children.hidden);
+    controls.append(jump, toggle);
+    row.append(controls, children);
+    list.append(row);
+  }
+}
+
 function render() {
   const groups = groupSites(sites, { query: $('#search').value, mode: filter });
   const grid = $('#sites');
@@ -192,6 +289,10 @@ function render() {
       tile.append(header, heading, domain);
     }
     tile.dataset.domain = group.domain;
+    tile.id = 'tile-' + group.key;
+    tile.tabIndex = -1;
+    tile.setAttribute('aria-labelledby', tile.id + '-title');
+    tile.querySelector('h2').id = tile.id + '-title';
     const nested = group.visible.filter(site => site !== primary);
     if (nested.length) {
       const section = document.createElement('section');
@@ -230,7 +331,7 @@ for(const [button,input] of [['#copy-password','#saved-password'],['#copy-key','
 $('#generate-key').onclick=()=>{const b=crypto.getRandomValues(new Uint8Array(32));$('#site-form').elements.connectorKey.value=btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');message($('#site-form'),'Connection key generated. Save, then use View credentials to copy it for installation.');};
 $('#password-form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;void submit(f,async()=>{if(f.elements.newPassword.value!==f.elements.confirm.value)throw Error('The new passwords do not match.');await api('/api/password',{method:'POST',body:JSON.stringify({currentPassword:f.elements.currentPassword.value,newPassword:f.elements.newPassword.value})});f.reset();$('#password-dialog').close();$('#page-message').textContent='Your dashboard password has been updated.';});};
 $('#password-button').onclick=()=>{$('#password-form').reset();message($('#password-form'));$('#password-dialog').showModal();};
-$('#signout').onclick=async()=>{try{await api('/api/logout',{method:'POST',body:'{}'});csrf='';sites=[];savedLinks=[];$('#sites').replaceChildren();$('#workspace').hidden=true;$('#login').hidden=false;}catch(e){$('#page-message').textContent=e.message;}};
+$('#signout').onclick=async()=>{try{await api('/api/logout',{method:'POST',body:'{}'});clearWorkspace();$('#workspace').hidden=true;$('#login').hidden=false;}catch(e){$('#page-message').textContent=e.message;}};
 $('#activity-button').onclick=async()=>{try{const b=await api('/api/activity');$('#activity-list').replaceChildren();for(const event of b.events){const p=document.createElement('p');p.textContent=event.action.replaceAll('_',' ')+(event.site_id?' · '+(sites.find(s=>s.id===event.site_id)?.name||'Removed website'):'');const date=document.createElement('small');date.textContent=new Date(event.created_at).toLocaleString();p.append(date);$('#activity-list').append(p);}if(!b.events.length)$('#activity-list').textContent='Your workspace activity will appear here.';$('#activity-dialog').showModal();}catch(e){$('#page-message').textContent=e.message;}};
 $('#all-sites').onclick=()=>{filter='all';$('#search').value='';document.querySelector('[data-filter=all]').click();};$('#add-site').onclick=()=>edit();$('#search').oninput=render;document.querySelectorAll('[data-filter]').forEach(button=>button.onclick=()=>{filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));render();});
 void (async()=>{try{const b=await api('/api/session');csrf=b.csrf;$('#account-name').textContent=b.username;if(afterLogin())return;showWorkspace();await load();}catch(e){$('#workspace').hidden=true;$('#login').hidden=false;if(!/session|Sign in/.test(e.message))message($('#login-form'),e.message);}})();

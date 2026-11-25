@@ -31,3 +31,41 @@
 .saved-links li a{font-size:12px;font-weight:600;overflow-wrap:anywhere}
 .saved-links li small{display:block;color:var(--muted);font-size:9px;font-weight:400}
 .saved-link-remove{background:none;color:var(--red);font-size:10px;padding:4px}
+
+/* Compact navigation for the same authenticated domain groups as the tile grid. */
+.sidebar{overflow-y:auto;scrollbar-color:#718c81 transparent;scrollbar-width:thin}
+.sidebar > *{flex-shrink:0}
+.sidebar .brand{margin-bottom:28px}
+#domain-nav{margin-top:13px}
+.domain-caption{margin:0 0 6px}
+.domain-list,.domain-children{list-style:none;padding:0;margin:0}
+.domain-nav-row{display:flex;gap:2px;align-items:stretch;border-radius:7px}
+.domain-jump,.domain-expand,#domain-nav-toggle{background:none;color:inherit;border-radius:7px}
+.domain-jump{flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding:4px 5px;min-height:34px;text-align:left;font-size:12px;line-height:1.25}
+.domain-jump span:last-child{overflow-wrap:anywhere}
+.domain-jump .site-icon{width:23px;height:23px;border-radius:5px}
+.domain-jump .site-icon.has-logo{padding:2px}
+.domain-jump .site-icon svg{width:14px;height:14px}
+.domain-expand{flex:none;width:30px;display:grid;place-items:center}
+.domain-expand:disabled{cursor:default;opacity:.35}
+.nav-chevron{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)}
+[aria-expanded="true"] > .nav-chevron{transform:translateY(-2px) rotate(45deg)}
+.domain-children{margin:1px 5px 4px 16px;padding-left:10px;border-left:1px solid #48615a}
+.domain-children a{display:block;padding:4px 5px;border-radius:4px;color:#d2e3da;font-size:11px;line-height:1.35;overflow-wrap:anywhere;text-decoration:none}
+.domain-jump:hover,.domain-expand:not(:disabled):hover,.domain-children a:hover,#domain-nav-toggle:hover{background:#294444;color:#fff}
+.domain-children a:hover{text-decoration:underline}
+#domain-nav-toggle{display:none}
+.site-card[data-domain]{scroll-margin-top:18px}
+.site-card[data-domain]:focus{outline:3px solid #53785e;outline-offset:3px}
+@media(max-width:760px){
+  .sidebar{overflow:visible}
+  .sidebar .brand{margin-bottom:0}
+  #domain-nav{flex-basis:100%;margin-top:0;order:1}
+  .domain-caption{display:none}
+  #domain-nav-toggle{display:flex;width:100%;min-height:36px;padding:5px 10px;align-items:center;justify-content:space-between;border:1px solid #48615a;text-align:left}
+  #domain-nav-toggle[aria-expanded="false"] ~ .domain-list{display:none}
+  .domain-list{margin-top:5px;max-height:44vh;overflow-y:auto}
+  .domain-jump,.domain-expand{min-height:40px}
+  .domain-expand{width:44px}
+  .domain-children a{padding:7px 5px}
+}
