@@ -3,3 +3,31 @@
 
 .password-control{display:block;position:relative;margin-top:7px}.password-control input{margin-top:0;padding-right:54px}.password-toggle{position:absolute;right:2px;top:2px;bottom:2px;width:44px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:transparent;color:var(--muted)}.password-toggle:hover{background:var(--soft);color:var(--ink)}.password-toggle svg{width:22px;height:22px}.eye-slash{display:none}.password-toggle[aria-pressed="true"] .eye-slash{display:block}
 .forgot-password{display:block;margin:18px auto 0;padding:8px 12px;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+
+/* Domain group and verified logo presentation */
+.site-icon{flex:none}
+.site-icon>svg{width:21px;height:21px}
+.site-icon.has-logo{background:#fff!important;border:1px solid var(--line);padding:4px}
+.site-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.site-members{display:grid;gap:9px;margin:13px 0 3px;padding-top:12px;border-top:1px solid var(--line)}
+.member-label{margin:0;font-size:10px;font-weight:700;color:var(--muted)}
+.site-member{min-width:0;padding:12px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.site-member .card-top{margin-bottom:7px}
+.site-member .site-icon{height:29px;width:29px;border-radius:7px}
+.site-member h3{margin:0 0 2px;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.site-member .site-note{min-height:0;margin:7px 0 9px}
+.site-member .credential-line,.site-member .card-actions{margin-top:4px;border-color:var(--line);padding-top:6px}
+.site-member .remove{display:block;margin-left:auto;padding-top:8px}
+.site-member .status{white-space:normal;text-align:right}
+
+.saved-links{margin-top:13px;padding-top:10px;border-top:1px solid var(--line)}
+.saved-links-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.saved-links-heading h3{margin:0;font-size:12px}
+.saved-link-add{background:var(--soft);color:var(--green);border-radius:6px;font-size:11px;padding:5px 8px;white-space:nowrap}
+.saved-links-empty{margin:3px 0 0;font-size:10px;color:var(--muted)}
+.saved-links ul{margin:5px 0 0;padding:0;list-style:none}
+.saved-links li{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:6px 0}
+.saved-links li+li{border-top:1px solid var(--line)}
+.saved-links li a{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.saved-links li small{display:block;color:var(--muted);font-size:9px;font-weight:400}
+.saved-link-remove{background:none;color:var(--red);font-size:10px;padding:4px}
