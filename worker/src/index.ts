@@ -1,3 +1,4 @@
+import { convertOpportunity } from "./opportunities";
 import {
   AdminError,
   adminJson,
@@ -146,6 +147,11 @@ async function route(request: Request, env: Env, path: string, url: URL): Promis
     return deleteInvoiceProfile(env, decodedId(profileMatch[1]));
   }
 
+  const conversionMatch = path.match(/^\/opportunities\/([^/]+)\/convert$/);
+  if (conversionMatch?.[1] && request.method === "POST") {
+    await requireMutation(request, env);
+    return convertOpportunity(request, env, decodedId(conversionMatch[1]));
+  }
   const recordsMatch = path.match(/^\/records\/([a-z_]+)(?:\/([^/]+))?$/);
   if (recordsMatch?.[1]) {
     const table = recordTable(recordsMatch[1]);

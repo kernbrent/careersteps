@@ -455,6 +455,31 @@ a { color: var(--blue); }
   color: var(--red);
 }
 
+.opportunities-toolbar {
+  flex-wrap: wrap;
+}
+
+.opportunities-toolbar .table-search {
+  flex: 1 1 18rem;
+  width: auto;
+}
+
+.opportunities-toolbar .toolbar-actions {
+  flex-wrap: wrap;
+}
+
+.opportunities-toolbar .field {
+  min-width: 10rem;
+}
+
+.opportunities-toolbar .button {
+  white-space: nowrap;
+}
+
+.opportunities-view .row-actions button {
+  color: var(--blue);
+}
+
 .status-badge,
 .receipt-badge,
 .mini-flag,

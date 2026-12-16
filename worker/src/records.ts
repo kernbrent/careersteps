@@ -7,6 +7,7 @@ const RECORD_STATUS = ["included", "excluded", "needs_review"] as const;
 const PAYMENT_STATUS = ["unpaid", "partial", "paid", "overdue", "void"] as const;
 
 const RECORD_FIELDS = {
+  opportunities: ["company", "contact_name", "email", "phone", "title", "stage", "estimated_value", "proposal_deadline", "submitted_date", "follow_up_date", "notes", "documents_url"],
   categories: ["name", "tax_line", "color", "is_active", "sort_order"],
   clients: ["name", "company", "email", "phone", "notes", "is_active"],
   projects: ["client_id", "name", "description", "start_date", "end_date", "is_active"],
@@ -131,6 +132,23 @@ function put(target: NormalizedRecord, key: string, value: string | number | nul
 export function normalizeRecordPayload(table: RecordTable, body: JsonRecord): NormalizedRecord {
   const result: NormalizedRecord = {};
   switch (table) {
+    case "opportunities":
+      put(result, "company", requiredText(body, "company", 180));
+      put(result, "title", requiredText(body, "title", 160));
+      put(result, "contact_name", optionalText(body, "contact_name", 160));
+      put(result, "email", optionalText(body, "email", 254));
+      put(result, "phone", optionalText(body, "phone", 60));
+      put(result, "stage", enumValue(body, "stage", ["New", "In Conversation", "Proposal Sent", "Negotiating", "Signed", "Lost", "On Hold"]));
+      put(result, "estimated_value", numberValue(body, "estimated_value", 0, 999_999_999.99));
+      for (const field of ["proposal_deadline", "submitted_date", "follow_up_date"]) put(result, field, dateValue(body, field, true));
+      put(result, "notes", optionalText(body, "notes"));
+      const link = optionalText(body, "documents_url", 2000);
+      if (link) {
+        try { if (!["https:", "http:"].includes(new URL(link).protocol)) throw new Error(); }
+        catch { throw new AdminError(422, "INVALID_RECORD", "Supporting documents must use an http or https URL."); }
+      }
+      put(result, "documents_url", link);
+      break;
     case "categories":
       put(result, "name", requiredText(body, "name", 100));
       put(result, "tax_line", optionalText(body, "tax_line", 180));
@@ -250,6 +268,7 @@ export function normalizeRecordPayload(table: RecordTable, body: JsonRecord): No
 }
 
 const REQUIRED_FIELDS: Record<RecordTable, readonly string[]> = {
+  opportunities: ["company", "title", "stage", "estimated_value"],
   categories: ["name", "color", "is_active", "sort_order"],
   clients: ["name", "is_active"],
   projects: ["client_id", "name", "is_active"],
@@ -387,12 +406,14 @@ export async function bookkeepingData(env: Env): Promise<Response> {
          file_name, mime_type, size_bytes, source_url, notes, is_current, created_at, updated_at
        FROM client_artifacts WHERE is_current = 1 ORDER BY created_at DESC`,
     ),
+    env.DB.prepare("SELECT * FROM opportunities ORDER BY updated_at DESC"),
   ];
   const results = await env.DB.batch(statements);
   const settings = results[0]?.results[0] ?? null;
   if (!settings) throw new AdminError(503, "DATABASE_NOT_READY", "The bookkeeping database has not been initialized.");
   return adminJson({
     settings,
+    opportunities: results[15]?.results ?? [],
     categories: results[1]?.results ?? [],
     clients: results[2]?.results ?? [],
     projects: results[3]?.results ?? [],

@@ -14,6 +14,10 @@ if (destinationDirectory !== resolve(workerDirectory, "public", "admin")) {
 await mkdir(publicDirectory, { recursive: true });
 await rm(destinationDirectory, { recursive: true, force: true });
 await cp(sourceDirectory, destinationDirectory, { recursive: true, force: true });
+// The private portal also references the public site's shared brand image.
+const brandDirectory = resolve(publicDirectory, "assets", "images");
+await mkdir(brandDirectory, { recursive: true });
+await cp(resolve(workerDirectory, "..", "assets", "images", "career-steps-logo.png"), resolve(brandDirectory, "career-steps-logo.png"));
 const adminHeaders = `  Cache-Control: no-store, private, max-age=0
   Content-Security-Policy: default-src 'self'; connect-src 'self' https://admin-api.careersteps.net; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Cross-Origin-Resource-Policy: same-origin

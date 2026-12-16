@@ -7,6 +7,7 @@
     (location.hostname === "127.0.0.1" || location.hostname === "localhost") &&
     new URLSearchParams(location.search).get("live") !== "1";
   const TABLE_KEYS = [
+    "opportunities",
     "categories",
     "clients",
     "projects",
@@ -54,6 +55,7 @@
     invoices: ["Client billing", "Invoices"],
     artifacts: ["Client billing", "Files & Assets"],
     mileage: ["Bookkeeping", "Mileage"],
+    opportunities: ["Relationships", "Potential Clients"],
     clients: ["Relationships", "Clients & Projects"],
     reports: ["Tax preparation", "Reports"],
     settings: ["Administration", "Settings"],
@@ -65,6 +67,7 @@
     demo: LOCAL_DEMO,
     settings: null,
     categories: [],
+    opportunities: [],
     clients: [],
     projects: [],
     trip_templates: [],
@@ -81,6 +84,7 @@
     reportFilters: null,
   };
   let invoicePortal = null;
+  let opportunityPortal = null;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -400,6 +404,10 @@
   function showApp() {
     showOnly("admin-shell");
     $("[data-active-tax-year]").textContent = taxYear();
+    if (!opportunityPortal) {
+      opportunityPortal = window.createCareerStepsOpportunities({ state, escapeHtml, money, shortDate, today, uid, dialogFrame, optionList, saveRow, apiRequest, refreshAfterSave });
+      if (state.demo) opportunityPortal.seedDemoData();
+    }
     if (!invoicePortal) {
       invoicePortal = window.createCareerStepsInvoicePortal({
         state, $, $$, API_BASE, apiRequest, loadData, renderRoute, dialogFrame, toast, escapeHtml,
@@ -439,6 +447,7 @@
       invoices: invoicePortal.renderInvoices,
       artifacts: invoicePortal.renderArtifacts,
       mileage: renderMileage,
+      opportunities: opportunityPortal.render,
       clients: renderClients,
       reports: renderReports,
       settings: renderSettings,
@@ -697,7 +706,7 @@
       const billed = state.income.filter((income) => income.client_id === item.id).reduce((sum, income) => sum + num(income.amount), 0);
       const haystack = [item.name, item.company, item.email, item.phone, item.notes, ...projects.map((project) => project.name)].join(" ").toLowerCase();
       return `<tr data-search-row="${escapeHtml(haystack)}">
-        <td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.company || "")}</small></td>
+        <td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.company || "")}</small>${state.opportunities.filter(o => o.client_id === item.id).map(o => `<small><button type="button" data-action="edit-opportunity" data-id="${escapeHtml(o.id)}">Opportunity: ${escapeHtml(o.title)}</button></small>`).join("")}</td>
         <td>${escapeHtml(item.email || "-")}<small>${escapeHtml(item.phone || "")}</small></td>
         <td><div class="chip-list">${projects.length ? projects.map((project) => `<button type="button" data-action="edit-project" data-id="${project.id}">${escapeHtml(project.name)}</button>`).join("") : "<span>No projects</span>"}</div></td>
         <td class="number"><strong>${money(billed)}</strong><small>Total invoiced</small></td>
@@ -2599,6 +2608,9 @@
       case "edit-mileage": closeSearchForRecord(); mileageForm(byId(state.mileage_entries, id)); break;
       case "delete-mileage": await deleteRecord("mileage", id); break;
       case "delete-trip-template": await deleteTripTemplate(button); break;
+      case "add-opportunity": opportunityPortal.form(); break;
+      case "edit-opportunity": opportunityPortal.form(byId(state.opportunities, id)); break;
+      case "convert-opportunity": opportunityPortal.conversionForm(byId(state.opportunities, id)); break;
       case "add-client": clientForm(); break;
       case "edit-client": closeSearchForRecord(); clientForm(byId(state.clients, id)); break;
       case "delete-client": await deleteRecord("client", id); break;
@@ -2639,6 +2651,8 @@
       expense: saveExpense,
       income: saveIncome,
       mileage: saveMileage,
+      opportunity: opportunityPortal.save,
+      "opportunity-conversion": opportunityPortal.convert,
       client: saveClient,
       project: saveProject,
       payment: savePayment,
@@ -2647,6 +2661,7 @@
       settings: saveSettings,
       password: savePassword,
     };
+    if (form.querySelector('button[type="submit"]')?.disabled) return;
     const handler = handlers[form.dataset.form] || invoicePortal?.formHandler(form.dataset.form);
     if (!handler) return;
     showFormError(form);
@@ -2757,6 +2772,7 @@
       }
     });
     document.addEventListener("input", (event) => {
+      opportunityPortal?.filter(event);
       if (event.target.matches("[data-table-search]")) filterVisibleRows(event.target);
       if (event.target.matches("[data-global-search]")) {
         $("[data-global-search-results]").innerHTML = globalSearchResults(event.target.value);
@@ -2782,6 +2798,8 @@
     });
     document.addEventListener("change", (event) => {
       invoicePortal?.handleChange(event);
+      opportunityPortal?.filter(event);
+      opportunityPortal?.handleChange(event);
       const mileageBatchForm = event.target.closest("form[data-form='mileage']");
       if (mileageBatchForm && !mileageBatchForm.dataset.id) {
         if (event.target.name === "trip_template_id") {
